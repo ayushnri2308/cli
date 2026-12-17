@@ -16,9 +16,6 @@ func TestWriteTelemetryMarker(t *testing.T) {
 	params := &uploadParams{provider: "GitHub", owner: "o", identifier: "r", commitID: "abc"}
 	path := filepath.Join(t.TempDir(), "sub", "m.json")
 
-	t.Setenv(telemetryFileEnv, "")
-	writeTelemetryMarker(params, 2)
-
 	t.Setenv(telemetryFileEnv, path)
 	writeTelemetryMarker(params, 0)
 	if _, err := os.Stat(path); err == nil {
@@ -100,6 +97,33 @@ func TestWriteTelemetryMarkerAccumulates(t *testing.T) {
 	writeTelemetryMarker(&uploadParams{provider: "github"}, 1)
 	if m := read(); len(m.Targets) != 1 || m.Targets[0].ReportCount != 1 {
 		t.Fatalf("corrupt previous marker must be ignored: %+v", m)
+	}
+}
+
+func TestWriteTelemetryMarkerNormalizesPreviousMarker(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "m.json")
+	t.Setenv(telemetryFileEnv, path)
+	prev := `{"uploaded":true,"targets":[` +
+		`{"provider":"GitHub","owner":"o","identifier":"r","commit":"a","report_count":1},` +
+		`{"provider":"github","owner":"o","identifier":"r","commit":"a","report_count":2},` +
+		`{"provider":"github","owner":"o","identifier":"r","commit":"zero","report_count":0},` +
+		`{"provider":"github","owner":"o","identifier":"r","commit":"neg","report_count":-3}]}`
+	if err := os.WriteFile(path, []byte(prev), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	writeTelemetryMarker(&uploadParams{provider: "github", owner: "o", identifier: "r", commitID: "a"}, 1)
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m telemetryMarker
+	if err := json.Unmarshal(data, &m); err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Targets) != 1 || m.Targets[0].ReportCount != 4 {
+		t.Fatalf("previous entries must be normalized and merged, invalid ones dropped: %+v", m.Targets)
 	}
 }
 

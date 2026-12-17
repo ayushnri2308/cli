@@ -90,13 +90,14 @@ func previousTargets(path string) []telemetryTarget {
 	if json.Unmarshal(data, &prev) != nil {
 		return nil
 	}
-	var valid []telemetryTarget
+	var valid telemetryMarker
 	for _, t := range prev.Targets {
-		if t.ReportCount > 0 && len(valid) < maxTelemetryTargets {
-			valid = append(valid, t)
+		if t.ReportCount > 0 {
+			t.Provider = strings.ToLower(t.Provider)
+			valid.add(t)
 		}
 	}
-	return valid
+	return valid.Targets
 }
 
 func writeMarkerFile(path string, m telemetryMarker) error {
