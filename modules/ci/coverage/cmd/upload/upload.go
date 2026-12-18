@@ -240,3 +240,27 @@ func uploadCoverageReport(
 
 	return nil
 }
+
+func newSignURLRequest(params *uploadParams, mergeBaseSHA string, enc format.EncodeResult) covclient.SignURLRequest {
+	return covclient.SignURLRequest{
+		TargetScope:   uploadTargetScope(params),
+		Provider:      params.provider,
+		BaseURL:       params.baseURL,
+		Owner:         params.owner,
+		Identifier:    params.identifier,
+		CommitID:      params.commitID,
+		DefaultBranch: params.defaultBranch,
+		Branch:        params.branch,
+		BaseBranch:    params.base,
+		BuildID:       params.buildID,
+		PipelineID:    params.pipelineID,
+		ExecutionID:   params.executionID,
+		PullRequestID: params.pullReqID,
+		MergeBaseSHA:  mergeBaseSHA,
+		Tags:          params.tags,
+		Version:       1,
+		Format:        enc.Format,
+		SkippedKeys:   enc.SkippedKeys,
+		DiffByFile:    enc.DiffByFile,
+	}
+}

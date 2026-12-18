@@ -505,12 +505,15 @@ func TestCoverageErrorStatusChecks(t *testing.T) {
 		{"500", &client.APIError{Status: 500}, false, false},
 	}
 	for _, tt := range tests {
-		if got := IsNotFound(tt.err); got != tt.wantNotFound {
-			t.Errorf("IsNotFound(%s) = %v, want %v", tt.name, got, tt.wantNotFound)
-		}
-		if got := IsClientError(tt.err); got != tt.wantClientError {
-			t.Errorf("IsClientError(%s) = %v, want %v", tt.name, got, tt.wantClientError)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := IsNotFound(tt.err); got != tt.wantNotFound {
+				t.Errorf("IsNotFound() = %v, want %v", got, tt.wantNotFound)
+			}
+			if got := IsClientError(tt.err); got != tt.wantClientError {
+				t.Errorf("IsClientError() = %v, want %v", got, tt.wantClientError)
+			}
+		})
 	}
 }
 
@@ -530,8 +533,11 @@ func TestCoverageClientPaths(t *testing.T) {
 		{"ExecutionTreePath", ExecutionTreePath("acc", "exec"), "/coverage/api/v1/accounts/acc/executions/exec/tree/"},
 	}
 	for _, tt := range tests {
-		if tt.got != tt.want {
-			t.Errorf("%s() = %q, want %q", tt.name, tt.got, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if tt.got != tt.want {
+				t.Errorf("got %q, want %q", tt.got, tt.want)
+			}
+		})
 	}
 }

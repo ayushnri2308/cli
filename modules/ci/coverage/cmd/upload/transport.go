@@ -12,34 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-
-	covclient "github.com/harness/cli/v3/modules/ci/coverage/client"
-	"github.com/harness/cli/v3/modules/ci/coverage/format"
 )
-
-func newSignURLRequest(params *uploadParams, mergeBaseSHA string, enc format.EncodeResult) covclient.SignURLRequest {
-	return covclient.SignURLRequest{
-		TargetScope:   uploadTargetScope(params),
-		Provider:      params.provider,
-		BaseURL:       params.baseURL,
-		Owner:         params.owner,
-		Identifier:    params.identifier,
-		CommitID:      params.commitID,
-		DefaultBranch: params.defaultBranch,
-		Branch:        params.branch,
-		BaseBranch:    params.base,
-		BuildID:       params.buildID,
-		PipelineID:    params.pipelineID,
-		ExecutionID:   params.executionID,
-		PullRequestID: params.pullReqID,
-		MergeBaseSHA:  mergeBaseSHA,
-		Tags:          params.tags,
-		Version:       1,
-		Format:        enc.Format,
-		SkippedKeys:   enc.SkippedKeys,
-		DiffByFile:    enc.DiffByFile,
-	}
-}
 
 // putReportBytes uploads the encoded report directly to the
 // presigned storage location. This is deliberately a bare HTTP call, not
