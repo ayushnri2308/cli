@@ -17,8 +17,6 @@ import (
 	"github.com/harness/cli/v3/modules/ci/coverage/format"
 )
 
-// newSignURLRequest maps one upload's flags and encoded report to the
-// presign request body.
 func newSignURLRequest(params *uploadParams, mergeBaseSHA string, enc format.EncodeResult) covclient.SignURLRequest {
 	return covclient.SignURLRequest{
 		TargetScope:   uploadTargetScope(params),

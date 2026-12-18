@@ -92,14 +92,12 @@ type SignURLResponse struct {
 	URL        string `json:"url"`
 }
 
-// PatchSummary is the coverage of the lines a change touched.
 type PatchSummary struct {
 	Lines    int64   `json:"lines"`
 	Hits     int64   `json:"hits"`
 	Coverage float64 `json:"coverage"`
 }
 
-// ReportSummary is the merged coverage of an execution's reports.
 type ReportSummary struct {
 	Lines        int64         `json:"lines"`
 	Hits         int64         `json:"hits"`
@@ -109,18 +107,15 @@ type ReportSummary struct {
 	PatchCounted bool          `json:"patch_counted,omitempty"`
 }
 
-// StatusResponse is the body of the execution status endpoint.
 type StatusResponse struct {
 	State   string         `json:"state"`
 	Summary *ReportSummary `json:"summary"`
 }
 
-// IsComplete reports whether every report for the execution is processed.
-func (s *StatusResponse) IsComplete() bool {
+func (s StatusResponse) IsComplete() bool {
 	return s.State == StateComplete
 }
 
-// TreeResponse is the body of the execution tree endpoint.
 type TreeResponse struct {
 	Summary *ReportSummary `json:"summary"`
 }

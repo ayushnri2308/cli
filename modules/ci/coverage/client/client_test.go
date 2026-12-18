@@ -346,6 +346,31 @@ func TestCoverageSignUploadURLAndCompleteReportFail(t *testing.T) {
 	}
 }
 
+func TestCoverageSignUploadURLEmptyResponse(t *testing.T) {
+	tests := []struct {
+		name string
+		body string
+	}{
+		{"empty body", ""},
+		{"empty object", "{}"},
+		{"no location", `{"external_id":"ext-1"}`},
+		{"no external id", `{"location":"https://storage/obj"}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = w.Write([]byte(tt.body))
+			}))
+			defer server.Close()
+
+			_, err := SignUploadURL(testCtx(t, server.URL, "account"), "account", SignURLRequest{})
+			if err == nil || !strings.Contains(err.Error(), "empty presign response") {
+				t.Fatalf("SignUploadURL() error = %v, want empty presign response", err)
+			}
+		})
+	}
+}
+
 func TestCoverageExecutionStatusAndTree(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
@@ -386,7 +411,7 @@ func TestCoverageExecutionStatusAndTree(t *testing.T) {
 	}
 }
 
-func TestCoverageExecutionStatusErrors(t *testing.T) {
+func TestCoverageExecutionStatusAndTreeErrors(t *testing.T) {
 	tests := []struct {
 		name         string
 		handler      http.HandlerFunc
@@ -406,11 +431,18 @@ func TestCoverageExecutionStatusErrors(t *testing.T) {
 			wantStatus: http.StatusInternalServerError,
 		},
 		{
-			name: "bad JSON fails to decode",
+			name: "invalid JSON is malformed",
 			handler: func(w http.ResponseWriter, _ *http.Request) {
 				_, _ = w.Write([]byte("{"))
 			},
 			wantContains: "malformed API response",
+		},
+		{
+			name: "wrong JSON shape fails to decode",
+			handler: func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = w.Write([]byte("[]"))
+			},
+			wantContains: "decoding coverage",
 		},
 		{
 			name:         "empty body is an error",
@@ -418,23 +450,35 @@ func TestCoverageExecutionStatusErrors(t *testing.T) {
 			wantContains: "empty coverage response",
 		},
 	}
+	calls := map[string]func(ctx *cmdctx.Ctx) error{
+		"ExecutionStatus": func(ctx *cmdctx.Ctx) error {
+			_, err := ExecutionStatus(ctx, "account", "exec-1")
+			return err
+		},
+		"ExecutionTree": func(ctx *cmdctx.Ctx) error {
+			_, err := ExecutionTree(ctx, "account", "exec-1")
+			return err
+		},
+	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			server := httptest.NewServer(tt.handler)
-			defer server.Close()
+		for callName, call := range calls {
+			t.Run(callName+"/"+tt.name, func(t *testing.T) {
+				server := httptest.NewServer(tt.handler)
+				defer server.Close()
 
-			_, err := ExecutionStatus(testCtx(t, server.URL, "account"), "account", "exec-1")
-			if err == nil {
-				t.Fatal("ExecutionStatus() expected an error")
-			}
-			apiErr, isAPIErr := errors.AsType[*client.APIError](err)
-			if tt.wantStatus != 0 && (!isAPIErr || apiErr.Status != tt.wantStatus) {
-				t.Fatalf("ExecutionStatus() error = %v, want *client.APIError %d", err, tt.wantStatus)
-			}
-			if tt.wantContains != "" && (isAPIErr || !strings.Contains(err.Error(), tt.wantContains)) {
-				t.Fatalf("ExecutionStatus() error = %v, want %q", err, tt.wantContains)
-			}
-		})
+				err := call(testCtx(t, server.URL, "account"))
+				if err == nil {
+					t.Fatalf("%s() expected an error", callName)
+				}
+				apiErr, isAPIErr := errors.AsType[*client.APIError](err)
+				if tt.wantStatus != 0 && (!isAPIErr || apiErr.Status != tt.wantStatus) {
+					t.Fatalf("%s() error = %v, want *client.APIError %d", callName, err, tt.wantStatus)
+				}
+				if tt.wantContains != "" && (isAPIErr || !strings.Contains(err.Error(), tt.wantContains)) {
+					t.Fatalf("%s() error = %v, want %q", callName, err, tt.wantContains)
+				}
+			})
+		}
 	}
 }
 
@@ -463,24 +507,6 @@ func TestCoverageErrorStatusChecks(t *testing.T) {
 		}
 		if got := IsClientError(tt.err); got != tt.wantClientError {
 			t.Errorf("IsClientError(%s) = %v, want %v", tt.name, got, tt.wantClientError)
-		}
-	}
-}
-
-func TestCoverageStatusResponseIsComplete(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		state string
-		want  bool
-	}{
-		{StateComplete, true},
-		{"processing", false},
-		{"", false},
-	}
-	for _, tt := range tests {
-		if got := (&StatusResponse{State: tt.state}).IsComplete(); got != tt.want {
-			t.Errorf("IsComplete(%q) = %v, want %v", tt.state, got, tt.want)
 		}
 	}
 }

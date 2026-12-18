@@ -14,34 +14,6 @@ import (
 	"github.com/harness/cli/v3/pkg/cmdctx"
 )
 
-// IsNotFound reports whether err is a 404 response from the coverage server.
-func IsNotFound(err error) bool {
-	apiErr, ok := errors.AsType[*client.APIError](err)
-	return ok && apiErr.Status == http.StatusNotFound
-}
-
-// IsClientError reports a 4xx response that a retry will not fix. 429 is
-// excluded so a rate limit is retried instead of failing the step.
-func IsClientError(err error) bool {
-	apiErr, ok := errors.AsType[*client.APIError](err)
-	return ok && apiErr.Status >= 400 && apiErr.Status < 500 && apiErr.Status != http.StatusTooManyRequests
-}
-
-func scopedQuery(scope Scope, accountID string) map[string]string {
-	params := scope.query()
-	params["routingId"] = accountID
-	params["accountId"] = accountID
-	return params
-}
-
-// accountQuery routes an unscoped coverage request to accountID.
-func accountQuery(accountID string) map[string]string {
-	return map[string]string{
-		"routingId": accountID,
-		"accountId": accountID,
-	}
-}
-
 // EnsureRepo is lookup-or-create for the coverage repository upload
 // writes to. Connectors are not sent from here; they are configured in the
 // coverage UI.
@@ -60,7 +32,7 @@ func EnsureRepo(ctx *cmdctx.Ctx, accountID string, scope Scope, provider, owner,
 		return 0, fmt.Errorf("ensure coverage repository: %w", err)
 	}
 	var response EnsureRepoResponse
-	if err := DecodeInto(raw, &response); err != nil {
+	if err := decodeInto(raw, &response); err != nil {
 		return 0, fmt.Errorf("ensure coverage repository: %w", err)
 	}
 	if response.Repository == nil || response.Repository.ID == 0 {
@@ -81,7 +53,7 @@ func ExcludeText(ctx *cmdctx.Ctx, accountID string, scope Scope, repoID int64) (
 		return nil, fmt.Errorf("get coverage repository settings: %w", err)
 	}
 	var response RepoSettings
-	if err := DecodeInto(raw, &response); err != nil {
+	if err := decodeInto(raw, &response); err != nil {
 		return nil, fmt.Errorf("get coverage repository settings: %w", err)
 	}
 	return response.ExcludeText, nil
@@ -101,13 +73,15 @@ func SignUploadURL(ctx *cmdctx.Ctx, accountID string, req SignURLRequest) (SignU
 		return SignURLResponse{}, err
 	}
 	var resp SignURLResponse
-	if err := DecodeInto(raw, &resp); err != nil {
+	if err := decodeInto(raw, &resp); err != nil {
 		return SignURLResponse{}, err
+	}
+	if resp.ExternalID == "" || resp.Location == "" {
+		return SignURLResponse{}, errors.New("empty presign response")
 	}
 	return resp, nil
 }
 
-// CompleteReport marks an uploaded report ready for processing.
 func CompleteReport(ctx *cmdctx.Ctx, accountID, externalID string) error {
 	_, _, err := client.New(ctx).DoRequest(WithRequestID(client.Request{
 		Method:      "PUT",
@@ -126,7 +100,7 @@ func ExecutionStatus(ctx *cmdctx.Ctx, accountID, executionID string) (*StatusRes
 		return nil, err
 	}
 	var status StatusResponse
-	if err := DecodeInto(raw, &status); err != nil {
+	if err := decodeInto(raw, &status); err != nil {
 		return nil, fmt.Errorf("decoding coverage status response: %w", err)
 	}
 	return &status, nil
@@ -141,29 +115,44 @@ func ExecutionTree(ctx *cmdctx.Ctx, accountID, executionID string) (*ReportSumma
 		return nil, err
 	}
 	var tree TreeResponse
-	if err := DecodeInto(raw, &tree); err != nil {
+	if err := decodeInto(raw, &tree); err != nil {
 		return nil, fmt.Errorf("decoding coverage tree response: %w", err)
 	}
 	return tree.Summary, nil
 }
 
-// DecodeInto re-marshals a generically-decoded API response
-// (map[string]any, as returned by pkg/client) into a concrete struct, so
-// callers get typed field access.
-func DecodeInto(raw any, out any) error {
-	b, err := json.Marshal(raw)
-	if err != nil {
-		return err
-	}
-	return json.Unmarshal(b, out)
+func IsNotFound(err error) bool {
+	apiErr, ok := errors.AsType[*client.APIError](err)
+	return ok && apiErr.Status == http.StatusNotFound
 }
 
-// getJSON is the GET shared by the status and tree calls. A failed response
-// is a *client.APIError; an empty body is an error, not an empty result.
-func getJSON(ctx *cmdctx.Ctx, accountID, path string) (any, error) {
+// IsClientError reports a 4xx response that a retry will not fix. 429 is
+// excluded so a rate limit is retried instead of failing the step.
+func IsClientError(err error) bool {
+	apiErr, ok := errors.AsType[*client.APIError](err)
+	return ok && apiErr.Status >= 400 && apiErr.Status < 500 && apiErr.Status != http.StatusTooManyRequests
+}
+
+func scopedQuery(scope Scope, accountID string) map[string]string {
+	params := scope.query()
+	params["routingId"] = accountID
+	params["accountId"] = accountID
+	return params
+}
+
+func accountQuery(accountID string) map[string]string {
+	return map[string]string{
+		"routingId": accountID,
+		"accountId": accountID,
+	}
+}
+
+// getJSON is the GET shared by the status and tree calls. An empty body is an
+// error, not an empty result, so the caller keeps polling.
+func getJSON(ctx *cmdctx.Ctx, accountID, endpoint string) (any, error) {
 	raw, _, err := client.New(ctx).DoRequest(WithRequestID(client.Request{
 		Method:      "GET",
-		Path:        path,
+		Path:        endpoint,
 		QueryParams: accountQuery(accountID),
 		NoAccountID: true,
 	}))
@@ -174,4 +163,15 @@ func getJSON(ctx *cmdctx.Ctx, accountID, path string) (any, error) {
 		return nil, errors.New("empty coverage response")
 	}
 	return raw, nil
+}
+
+// decodeInto re-marshals a generically-decoded API response
+// (map[string]any, as returned by pkg/client) into a concrete struct, so
+// callers get typed field access.
+func decodeInto(raw any, out any) error {
+	b, err := json.Marshal(raw)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(b, out)
 }

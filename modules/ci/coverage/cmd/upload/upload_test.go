@@ -314,7 +314,6 @@ func TestCoverageUpload_ExcludeSettingsFailureStopsBeforePresign(t *testing.T) {
 	tests := []struct {
 		name          string
 		ensureStatus  int
-		settingsOK    bool
 		settingsFails bool
 		wantErrSubstr string
 	}{
