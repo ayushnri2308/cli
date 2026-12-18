@@ -60,7 +60,7 @@ type RepoSettings struct {
 }
 
 // SignURLRequest is the presign request body. Field shapes are sent
-// verbatim to the coverage server and must match its SignURLRequest.
+// verbatim to the coverage server and must match its UploadURLRequest.
 type SignURLRequest struct {
 	TargetScope   string              `json:"target_scope,omitempty"`
 	BaseURL       string              `json:"base_url"`

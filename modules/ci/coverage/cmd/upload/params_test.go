@@ -125,6 +125,7 @@ func TestCoverageUploadTargetScope(t *testing.T) {
 	}
 }
 
+// Not parallel: withGitRemote changes the process working directory.
 func TestCoverageResolveUploadParams(t *testing.T) {
 	t.Run("resolves scope from the pipeline path and leaves base/commit-before empty", func(t *testing.T) {
 		withGitRemote(t, "https://example.com/test-owner/test-repo.git")

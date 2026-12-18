@@ -291,7 +291,7 @@ func TestCoverageUpload_FullSequence(t *testing.T) {
 	})
 	mux.HandleFunc(covclient.ReportCompletePath("acct", "ext-1"), func(w http.ResponseWriter, _ *http.Request) {
 		record("complete")
-		w.WriteHeader(http.StatusOK)
+		w.WriteHeader(http.StatusNoContent)
 	})
 
 	ctx := testCtx(t, server.URL, "acct")

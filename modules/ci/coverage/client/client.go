@@ -74,7 +74,7 @@ func SignUploadURL(ctx *cmdctx.Ctx, accountID string, req SignURLRequest) (SignU
 	}
 	var resp SignURLResponse
 	if err := decodeInto(raw, &resp); err != nil {
-		return SignURLResponse{}, err
+		return SignURLResponse{}, fmt.Errorf("decoding coverage presign response: %w", err)
 	}
 	if resp.ExternalID == "" || resp.Location == "" {
 		return SignURLResponse{}, errors.New("empty presign response")

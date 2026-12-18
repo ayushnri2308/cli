@@ -140,9 +140,6 @@ func getSummary(
 ) (*covclient.ReportSummary, bool, error) {
 	statusResp, err := covclient.ExecutionStatus(ctx, accountID, executionID)
 	if err == nil {
-		if statusResp == nil {
-			return nil, false, nil
-		}
 		complete := statusResp.IsComplete()
 		summary := statusResp.Summary
 		patchRequired := f.patchGt > 0 || f.patchGte > 0

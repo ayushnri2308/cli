@@ -311,7 +311,7 @@ func TestCoverageSignUploadURLAndCompleteReport(t *testing.T) {
 			}
 			writeCoverageJSON(t, w, SignURLResponse{ExternalID: "ext-1", Location: "https://storage/obj"})
 		case r.Method == http.MethodPut && r.URL.Path == ReportCompletePath("account", "ext-1"):
-			w.WriteHeader(http.StatusOK)
+			w.WriteHeader(http.StatusNoContent)
 		default:
 			http.NotFound(w, r)
 		}
@@ -450,32 +450,35 @@ func TestCoverageExecutionStatusAndTreeErrors(t *testing.T) {
 			wantContains: "empty coverage response",
 		},
 	}
-	calls := map[string]func(ctx *cmdctx.Ctx) error{
-		"ExecutionStatus": func(ctx *cmdctx.Ctx) error {
+	calls := []struct {
+		name string
+		call func(ctx *cmdctx.Ctx) error
+	}{
+		{"ExecutionStatus", func(ctx *cmdctx.Ctx) error {
 			_, err := ExecutionStatus(ctx, "account", "exec-1")
 			return err
-		},
-		"ExecutionTree": func(ctx *cmdctx.Ctx) error {
+		}},
+		{"ExecutionTree", func(ctx *cmdctx.Ctx) error {
 			_, err := ExecutionTree(ctx, "account", "exec-1")
 			return err
-		},
+		}},
 	}
 	for _, tt := range tests {
-		for callName, call := range calls {
-			t.Run(callName+"/"+tt.name, func(t *testing.T) {
+		for _, c := range calls {
+			t.Run(c.name+"/"+tt.name, func(t *testing.T) {
 				server := httptest.NewServer(tt.handler)
 				defer server.Close()
 
-				err := call(testCtx(t, server.URL, "account"))
+				err := c.call(testCtx(t, server.URL, "account"))
 				if err == nil {
-					t.Fatalf("%s() expected an error", callName)
+					t.Fatalf("%s() expected an error", c.name)
 				}
 				apiErr, isAPIErr := errors.AsType[*client.APIError](err)
 				if tt.wantStatus != 0 && (!isAPIErr || apiErr.Status != tt.wantStatus) {
-					t.Fatalf("%s() error = %v, want *client.APIError %d", callName, err, tt.wantStatus)
+					t.Fatalf("%s() error = %v, want *client.APIError %d", c.name, err, tt.wantStatus)
 				}
 				if tt.wantContains != "" && (isAPIErr || !strings.Contains(err.Error(), tt.wantContains)) {
-					t.Fatalf("%s() error = %v, want %q", callName, err, tt.wantContains)
+					t.Fatalf("%s() error = %v, want %q", c.name, err, tt.wantContains)
 				}
 			})
 		}
