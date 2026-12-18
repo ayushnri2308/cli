@@ -14,3 +14,19 @@ func EnsureRepoPath(accountID string) string {
 func RepoSettingsPath(accountID string, repoID int64) string {
 	return fmt.Sprintf(APIPrefix+"/accounts/%s/repos/%d/settings", accountID, repoID)
 }
+
+func ReportUploadPath(accountID string) string {
+	return fmt.Sprintf(APIPrefix+"/accounts/%s/reports/upload", accountID)
+}
+
+func ReportCompletePath(accountID, externalID string) string {
+	return fmt.Sprintf(APIPrefix+"/accounts/%s/reports/%s/complete", accountID, externalID)
+}
+
+func ExecutionStatusPath(accountID, executionID string) string {
+	return fmt.Sprintf(APIPrefix+"/accounts/%s/executions/%s/status", accountID, executionID)
+}
+
+func ExecutionTreePath(accountID, executionID string) string {
+	return fmt.Sprintf(APIPrefix+"/accounts/%s/executions/%s/tree/", accountID, executionID)
+}
